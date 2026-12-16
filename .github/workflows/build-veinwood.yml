@@ -73,6 +73,7 @@ jobs:
           cat >> .ci-build/VeinWood/Cargo.toml <<'EOF'
           serde = { version = "1", features = ["derive"] }
           toml = "0.8"
+          log = "0.4"
           EOF
 
       - name: Check against the pinned Sunrise SDK

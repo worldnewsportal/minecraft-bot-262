@@ -1,14 +1,14 @@
-use mod_api::prelude::*;
 use mod_api::{
-    self, BlockKey, BlockState, ConfigEvent, ConfigKind, ConfigSnapshot, ConfigSpec,
-    Identifier, ItemKey, TagKey,
+    self, BlockKey, BlockState, BreakBlockEvent, ConfigEvent, ConfigKind, ConfigSnapshot,
+    ConfigSpec, Flow, Hand, Host, Hooks, Identifier, ItemKey, LevelRef,
+    RegistrationContext, Registrar, ServerHost, TagKey,
 };
 use serde::Deserialize;
 use std::{
     collections::{HashSet, VecDeque},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex, RwLock,
+        Arc, RwLock,
     },
 };
 
@@ -803,6 +803,16 @@ fn collect_leaves(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_default_config_is_valid() {
+        let settings: Settings = toml::from_str(DEFAULT_CONFIG).expect("default TOML config must parse");
+        assert!(settings.enabled);
+        assert!(settings.enable_vein_mining);
+        assert!(settings.enable_tree_felling);
+        assert!(settings.vein_groups.iter().any(|group| group.name == "diamond"));
+        assert!(settings.tree_groups.iter().any(|group| group.name == "oak"));
+    }
 
     #[test]
     fn adjacency_modes_have_expected_neighbour_counts() {
