@@ -33,6 +33,11 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install Linux native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libudev-dev libasound2-dev pkg-config
+
       - name: Install signed Sunrise mod tool
         env:
           RELEASE: sdk-814d486a73389a36d02a4e5b1e04e43edd13a439
