@@ -1,0 +1,17 @@
+# Example custom blocks and trees to add to the managed config.
+
+[[vein_groups]]
+name = "examplemod_mythril"
+blocks = ["examplemod:mythril_ore", "examplemod:deepslate_mythril_ore"]
+tags = []
+tools = ["#minecraft:pickaxes"]
+adjacency = 26
+max_blocks = 96
+
+[[tree_groups]]
+name = "examplemod_bluewood"
+logs = ["examplemod:bluewood_log", "examplemod:bluewood_wood", "examplemod:stripped_bluewood_log"]
+leaves = ["examplemod:bluewood_leaves"]
+tools = ["#minecraft:axes"]
+adjacency = 26
+max_logs = 160
