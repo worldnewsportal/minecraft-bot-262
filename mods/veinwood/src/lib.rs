@@ -12,7 +12,7 @@ use std::{
     },
 };
 
-const DEFAULT_CONFIG: &str = r#"
+const DEFAULT_CONFIG: &str = r##"
 enabled = true
 enable_vein_mining = true
 enable_tree_felling = true
@@ -206,7 +206,7 @@ leaves = []
 tools = ["#minecraft:axes", "#c:tools/axes"]
 adjacency = 26
 max_logs = 128
-"#;
+"##;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
