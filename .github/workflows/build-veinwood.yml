@@ -1,0 +1,119 @@
+name: Build VeinWood native mod
+
+on:
+  push:
+    branches:
+      - "feature/veinwood-native-mod"
+      - "main"
+    paths:
+      - "mods/veinwood/**"
+      - ".github/workflows/build-veinwood.yml"
+  pull_request:
+    paths:
+      - "mods/veinwood/**"
+      - ".github/workflows/build-veinwood.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veinwood-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check and package VeinWood (.smod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libudev-dev libasound2-dev pkg-config
+
+      - name: Install signed Sunrise mod tool
+        env:
+          RELEASE: sdk-814d486a73389a36d02a4e5b1e04e43edd13a439
+          BASE: https://github.com/sunrise-org/sunrise/releases/download
+          KEY: r53xb3cuafGxZSicLz06KC+xXp9NJdPH8snNmXo5pAc=
+          TOOL: tool-x86_64-unknown-linux-gnu.tar.xz
+        run: |
+          set -eu
+          mkdir -p "$HOME/.local/bin"
+          cd "$(mktemp -d)"
+          curl -fsSLO "$BASE/$RELEASE/$TOOL"
+          curl -fsSLO "$BASE/$RELEASE/SHA256SUMS"
+          curl -fsSLO "$BASE/$RELEASE/SHA256SUMS.sig"
+          printf 'horizon release %s\n' "$RELEASE" | cat - SHA256SUMS > message
+          { printf '\060\052\060\005\006\003\053\145\160\003\041\000'; printf '%s' "$KEY" | openssl base64 -d -A; } > key.der
+          signed=
+          while read -r line || [ -n "$line" ]; do
+            [ -n "$line" ] || continue
+            printf '%s' "$line" | openssl base64 -d -A > signature
+            if openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey key.der -in message -sigfile signature >/dev/null 2>&1; then signed=1; fi
+          done < SHA256SUMS.sig
+          [ -n "$signed" ] || { echo "SHA256SUMS signature verification failed" >&2; exit 1; }
+          grep " $TOOL\$" SHA256SUMS | sha256sum -c -
+          tar -xJf "$TOOL"
+          install -m755 cargo-sunrise-mod "$HOME/.local/bin/cargo-sunrise-mod"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Generate the official pinned native project
+        run: |
+          cargo sunrise-mod new .ci-build/VeinWood \
+            --name "VeinWood" \
+            --template native \
+            --sunrise dev-2026-12-02-814d486
+
+      - name: Copy project source and add dependencies
+        run: |
+          cp mods/veinwood/src/lib.rs .ci-build/VeinWood/src/lib.rs
+          cat >> .ci-build/VeinWood/Cargo.toml <<'EOF'
+          serde = { version = "1", features = ["derive"] }
+          toml = "0.8"
+          log = "0.4"
+          EOF
+
+      - name: Check against the pinned Sunrise SDK
+        working-directory: .ci-build/VeinWood
+        run: cargo sunrise-mod check --uses
+
+      - name: Build source package
+        working-directory: .ci-build/VeinWood
+        run: cargo sunrise-mod build --verbose
+
+      - name: Run pure Rust unit tests
+        working-directory: .ci-build/VeinWood
+        run: cargo test --locked
+
+      - name: Verify package archive
+        working-directory: .ci-build/VeinWood
+        run: |
+          test -s target/sunrise-mod/veinwood.smod
+          python3 - <<'PY'
+          import zipfile
+          path = "target/sunrise-mod/veinwood.smod"
+          with zipfile.ZipFile(path) as archive:
+              damaged = archive.testzip()
+              if damaged is not None:
+                  raise SystemExit(f"Corrupt package member: {damaged}")
+              names = archive.namelist()
+              if not names:
+                  raise SystemExit("The .smod package is empty")
+              print(f"Verified ZIP package: {len(names)} entries, {path}")
+          PY
+
+      - name: Upload VeinWood package
+        uses: actions/upload-artifact@v4
+        with:
+          name: VeinWood-Minecraft-26.3-Sunrise-814d486
+          path: .ci-build/VeinWood/target/sunrise-mod/veinwood.smod
+          if-no-files-found: error
+          retention-days: 30
