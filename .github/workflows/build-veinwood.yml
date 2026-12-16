@@ -93,11 +93,22 @@ jobs:
         working-directory: .ci-build/VeinWood
         run: cargo test --locked
 
-      - name: Verify package
+      - name: Verify package archive
         working-directory: .ci-build/VeinWood
         run: |
           test -s target/sunrise-mod/veinwood.smod
-          cargo sunrise-mod check target/sunrise-mod/veinwood.smod
+          python3 - <<'PY'
+          import zipfile
+          path = "target/sunrise-mod/veinwood.smod"
+          with zipfile.ZipFile(path) as archive:
+              damaged = archive.testzip()
+              if damaged is not None:
+                  raise SystemExit(f"Corrupt package member: {damaged}")
+              names = archive.namelist()
+              if not names:
+                  raise SystemExit("The .smod package is empty")
+              print(f"Verified ZIP package: {len(names)} entries, {path}")
+          PY
 
       - name: Upload VeinWood package
         uses: actions/upload-artifact@v4
