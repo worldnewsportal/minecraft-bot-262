@@ -434,7 +434,7 @@ impl Hooks for VeinWood {
     }
 
     fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
-        if event.canceled {
+        if event.cancelled {
             return Flow::Continue;
         }
 
